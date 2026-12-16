@@ -100,6 +100,9 @@ final class Realtime {
     private let gated = ProcessInfo.processInfo.environment["HERDR_VOICE_STREAM"] != "always"
     /// A session with no speech for this long, and nothing speaking or running, is closed until you speak.
     static let quietClose: TimeInterval = 180
+    /// Optional auto-mute timeout in seconds (HERDR_VOICE_AUTO_MUTE_SECONDS). Off when unset or <= 0.
+    private let autoMuteSeconds: TimeInterval? = ProcessInfo.processInfo.environment["HERDR_VOICE_AUTO_MUTE_SECONDS"]
+        .flatMap(TimeInterval.init).flatMap { $0 > 0 ? $0 : nil }
     /// How recent the mic's own loud onset must be for the provider's "speech started" to cut the voice off.
     static let bargeInWindow: TimeInterval = 1.5
     /// Mic-queue only. HERDR_VOICE_GATE_THRESHOLD pins the opening level for unusual hardware.
@@ -156,7 +159,7 @@ final class Realtime {
     func start() throws {
         try audio.start()
         if !providerPreparing { connect() }
-        if gated { startQuietTimer() }
+        if gated || autoMuteSeconds != nil { startQuietTimer() }
     }
 
     /// On the mic queue, every 20 ms.
@@ -270,15 +273,26 @@ final class Realtime {
         }
     }
 
-    /// Every 5 s: close a session nobody has talked to for `quietClose`, if nothing is speaking or running.
+    /// Checks for silence: auto-mutes after `autoMuteSeconds` (if configured), or closes a quiet session after `quietClose`.
     private func startQuietTimer() {
+        let interval = autoMuteSeconds != nil ? 2 : 5
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now() + 5, repeating: 5, leeway: .seconds(1))
+        timer.schedule(deadline: .now() + .seconds(interval), repeating: .seconds(interval), leeway: .seconds(1))
         timer.setEventHandler { [weak self] in
-            guard let self, self.status == .live, self.established, self.provider != .local else { return }
-            let quietFor = Date().timeIntervalSince(self.micShared.withLock { $0.lastSpeech })
-            guard quietFor > Self.quietClose, !self.responseActive, !self.audio.isSpeaking,
+            guard let self, !self.responseActive, !self.audio.isSpeaking,
                   self.toolsRunning == 0, self.outbox.isEmpty else { return }
+            let quietFor = Date().timeIntervalSince(self.micShared.withLock { $0.lastSpeech })
+            if let limit = self.autoMuteSeconds, !self.muted, quietFor >= limit {
+                self.muted = true
+                self.audio.setMuted(true)
+                self.log("🔇 auto-muted after \(Int(limit)) s of silence")
+                if self.status == .live, self.provider != .local {
+                    self.goDormant("auto-muted after \(Int(limit)) s of silence")
+                }
+                return
+            }
+            guard self.gated, self.status == .live, self.established, self.provider != .local else { return }
+            guard quietFor > Self.quietClose else { return }
             self.goDormant("no speech for \(Int(Self.quietClose / 60)) min")
         }
         timer.resume()
@@ -479,6 +493,8 @@ final class Realtime {
             if muted {
                 muted = false
                 audio.setMuted(false)
+                // Reset the silence clock on unmute so auto-mute starts fresh.
+                micShared.withLock { $0.lastSpeech = Date() }
                 log("🎙  listening")
             }
             attempts = 0
@@ -499,6 +515,9 @@ final class Realtime {
                 awaitingCreated = false
                 awaitingReplySince = nil
             }
+        } else {
+            // Reset the silence clock on unmute so auto-mute starts fresh.
+            micShared.withLock { $0.lastSpeech = Date() }
         }
         log(muted ? "🔇 muted" : "🎙  listening")
     }

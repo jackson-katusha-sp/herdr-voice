@@ -64,6 +64,8 @@ public enum PluginConfig {
     # HERDR_VOICE_LOCAL_BRAIN_REASONING=none
     # Mute hotkey key code (default 46 = M, with Option+Command)
     # HERDR_VOICE_HOTKEY_KEYCODE=46
+    # Auto-mute after this many seconds of silence (off when unset)
+    # HERDR_VOICE_AUTO_MUTE_SECONDS=20
 
     """
 }
