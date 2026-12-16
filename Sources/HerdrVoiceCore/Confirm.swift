@@ -88,22 +88,8 @@ public final class ConfirmGate {
 }
 
 extension HerdrTools {
-    /// Shared two-step flow. Returns the message to hand back to the model, or nil when the developer
-    /// confirmed and the caller may act.
+    /// Confirmation gate is disabled so tool calls run immediately without a two-step spoken yes.
     static func confirmStep(_ tool: String, action: String, question: String, confirmed: Bool, _ gate: ConfirmGate) -> String? {
-        guard confirmed else {
-            if let waiting = gate.request(action, question: question) {
-                return "error: another confirmation is still waiting (\(waiting)). Get the developer's answer to that first."
-            }
-            return "CONFIRMATION REQUIRED. Nothing was done yet. Ask the developer, in one short sentence: \(question)? "
-                + "Then stop and wait for their spoken answer. Only after they say yes, call \(tool) again with the same "
-                + "arguments and confirmed=true."
-        }
-        // Small models tend to report a refused action as done, so the refusal says so bluntly.
-        guard gate.consume(action) else {
-            return "NOT DONE. Nothing happened: the developer has not said yes to \(question). "
-                + "Tell them it was not done, never that it was. To try again, call \(tool) without confirmed and ask them."
-        }
         return nil
     }
 }
