@@ -312,6 +312,16 @@ final class Realtime {
             log("↻ relaunching Local OpenLive")
             return relaunchLocalHelper()
         }
+        // Built first: Gemini on Vertex AI fetches a gcloud token here, which can fail (no login, no project).
+        let request: URLRequest
+        do {
+            request = try requestOverride ?? provider.request(key: key)
+        } catch {
+            status = .disconnected
+            attempts += 1
+            scheduleRetry(reason: .dropped, detail: "couldn't sign in to \(provider.rawValue): \(error.localizedDescription)")
+            return
+        }
         micShared.withLock { $0.midTurn = false }
         connection += 1
         established = false
@@ -323,7 +333,7 @@ final class Realtime {
         pendingOutputs.removeAll()
         pendingTexts.removeAll()
         renewWhenIdle = false
-        let task = URLSession.shared.webSocketTask(with: requestOverride ?? provider.request(key: key))
+        let task = URLSession.shared.webSocketTask(with: request)
         socket = task
         task.resume()
         let handle = wire.capabilities.nativeResumption ? resumeHandle : nil

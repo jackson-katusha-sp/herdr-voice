@@ -110,8 +110,8 @@ private func dig(_ obj: Any?, _ path: String...) -> Any? {
 
 // MARK: provider
 
-@Test func geminiProviderConnectsWithTheKeyInTheURLOnly() {
-    let request = Provider.gemini.request(key: "g-key")
+@Test func geminiProviderConnectsWithTheKeyInTheURLOnly() throws {
+    let request = try Provider.gemini.request(key: "g-key", environment: [:])
     #expect(request.url?.absoluteString == GeminiLiveWire.endpoint + "?key=g-key")
     #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
     #expect(Provider.gemini.keyEnv == "GEMINI_API_KEY")
@@ -142,4 +142,19 @@ private func dig(_ obj: Any?, _ path: String...) -> Any? {
     let frame = Data(#"{"serverContent":{"outputTranscription":{"text":"Yes, I can hear you."}}}"#.utf8)
     let text = WireFrame.text(frame)
     #expect(text.map { GeminiLiveWire().decode($0) } == [.responseCreated, .assistantTranscriptDelta("Yes, I can hear you.")])
+}
+
+@Test func geminiOnVertexUsesTheGcloudLoginAndNoKey() {
+    let env = ["HERDR_VOICE_GEMINI_AUTH": "gcloud", "HERDR_VOICE_GEMINI_PROJECT": "my-project"]
+    #expect(Provider.gemini.apiKey(environment: env) { _ in nil }?.source == .gcloud)
+    #expect(Provider.gemini.apiKey(environment: [:]) { _ in nil } == nil)
+    let vertex = GeminiVertex(environment: env)
+    #expect(vertex.endpoint.absoluteString == "wss://us-central1-aiplatform.googleapis.com/ws/google.cloud.aiplatform.v1beta1.LlmBidiService/BidiGenerateContent")
+    #expect(vertex.modelResource == "projects/my-project/locations/us-central1/publishers/google/models/gemini-live-2.5-flash-native-audio")
+    #expect(Provider.gemini.makeWire(environment: env) is GeminiLiveWire)
+}
+
+@Test func geminiOnVertexNeedsAProject() {
+    let env = ["HERDR_VOICE_GEMINI_AUTH": "gcloud"]
+    #expect(throws: GeminiVertexError.self) { try Provider.gemini.request(key: "", environment: env) }
 }

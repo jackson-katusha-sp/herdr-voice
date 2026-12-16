@@ -80,8 +80,8 @@ func commandGoldens(provider: Provider) {
 }
 
 @Test("OpenAI/xAI connect with the same bearer header as before", arguments: [Provider.openai, Provider.grok])
-func requestGolden(provider: Provider) {
-    let request = provider.request(key: "k-123")
+func requestGolden(provider: Provider) throws {
+    let request = try provider.request(key: "k-123")
     #expect(request.url == provider.url)
     #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer k-123")
 }

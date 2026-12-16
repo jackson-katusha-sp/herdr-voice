@@ -46,8 +46,15 @@ public enum PluginConfig {
     # HERDR_VOICE_START_HIDDEN=0
     # Keep the orb in the screen corner instead of on the Herdr window
     # HERDR_VOICE_ORB_PIN=0
-    # Gemini Live model
+    # Gemini Live model (AI Studio name with an API key, Vertex AI name with gcloud)
     # HERDR_VOICE_GEMINI_MODEL=gemini-2.5-flash-native-audio-latest
+    # Gemini sign-in: apikey (default, uses the key from herdr-voice setup) or gcloud (your gcloud login, via Vertex AI)
+    # HERDR_VOICE_GEMINI_AUTH=gcloud
+    # Google Cloud project and region for gcloud sign-in
+    # HERDR_VOICE_GEMINI_PROJECT=your-project-id
+    # HERDR_VOICE_GEMINI_LOCATION=us-central1
+    # The gcloud program, if it is not on the plugin's PATH
+    # HERDR_VOICE_GCLOUD=gcloud
     # Local OpenLive source runtime (after scripts/local-openlive-setup)
     # HERDR_VOICE_LOCAL_OPENLIVE_DIR=/absolute/path/to/herdr-voice/local-openlive
     # Local brain defaults: loopback Ollama /v1/chat/completions, Qwen 3.5 4B, reasoning disabled

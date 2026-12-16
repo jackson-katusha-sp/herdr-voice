@@ -410,6 +410,21 @@ speech-only streaming, interrupts and confirmations. Differences worth knowing:
 - If a model isn't in your plan you'll see `You exceeded your current quota` in the log; pick another with
   `HERDR_VOICE_GEMINI_MODEL`.
 
+#### Gemini through your gcloud login (no API key)
+
+Set these in `config.env` to sign in with your Google Cloud login through Vertex AI instead of an AI Studio key:
+
+```
+HERDR_VOICE_GEMINI_AUTH=gcloud
+HERDR_VOICE_GEMINI_PROJECT=your-project-id
+HERDR_VOICE_GEMINI_LOCATION=us-central1
+HERDR_VOICE_GEMINI_MODEL=gemini-live-2.5-flash-native-audio
+```
+
+Run `gcloud auth application-default login` once. herdr-voice asks gcloud for a fresh token on every connection, so
+the token never needs to be saved. Set `HERDR_VOICE_GEMINI_AUTH=apikey` (or remove the line) to go back to the key.
+If gcloud is not on the plugin's PATH, set `HERDR_VOICE_GCLOUD` to its full path.
+
 ### Voices
 
 | Provider | Voice IDs |

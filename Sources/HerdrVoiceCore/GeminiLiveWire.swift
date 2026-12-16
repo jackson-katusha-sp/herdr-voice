@@ -21,7 +21,8 @@ public final class GeminiLiveWire: Wire {
     /// Output audio is played at 24 kHz; input is sent at 24 kHz and resampled by Gemini.
     public static let inputMimeType = "audio/pcm;rate=24000"
 
-    private let model: String
+    /// The name the setup message sends: `models/<model>` on Gemini API, or a full Vertex AI resource path.
+    private let modelResource: String
 
     // Decoder state for the current connection.
     private var modelTurnActive = false
@@ -31,8 +32,8 @@ public final class GeminiLiveWire: Wire {
     private var turnNumber = 0
     private var warnedRate = false
 
-    public init(model: String = GeminiLiveWire.defaultModel) {
-        self.model = model
+    public init(model: String = GeminiLiveWire.defaultModel, modelResource: String? = nil) {
+        self.modelResource = modelResource ?? "models/\(model)"
     }
 
     public var capabilities: WireCapabilities { WireCapabilities(explicitReplies: false, nativeResumption: true) }
@@ -44,7 +45,7 @@ public final class GeminiLiveWire: Wire {
         var resumption: [String: Any] = [:]
         if let resumeHandle { resumption["handle"] = resumeHandle }
         return ["setup": [
-            "model": "models/\(model)",
+            "model": modelResource,
             "generationConfig": [
                 "responseModalities": ["AUDIO"],
                 "speechConfig": ["voiceConfig": ["prebuiltVoiceConfig": ["voiceName": voice]]],

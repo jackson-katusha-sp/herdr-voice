@@ -61,7 +61,8 @@ public enum Provider: String, CaseIterable {
 
     /// The connection request. OpenAI and xAI take the key as a bearer header. Gemini Live only accepts it as a
     /// `key` query parameter, so this URL must never be logged (nothing in herdr-voice logs URLs).
-    public func request(key: String) -> URLRequest {
+    /// Gemini on Vertex AI (HERDR_VOICE_GEMINI_AUTH=gcloud) ignores the key and signs in with a gcloud token.
+    public func request(key: String, environment: [String: String] = ProcessInfo.processInfo.environment) throws -> URLRequest {
         switch self {
         case .local:
             var request = URLRequest(url: url)
@@ -72,9 +73,17 @@ public enum Provider: String, CaseIterable {
             request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
             return request
         case .gemini:
-            var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
-            components.queryItems = [URLQueryItem(name: "key", value: key)]
-            return URLRequest(url: components.url!)
+            guard GeminiVertex.isEnabled(environment: environment) else {
+                var components = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+                components.queryItems = [URLQueryItem(name: "key", value: key)]
+                return URLRequest(url: components.url!)
+            }
+            let vertex = GeminiVertex(environment: environment)
+            guard !vertex.project.isEmpty else { throw GeminiVertexError.missingProject }
+            let token = try vertex.accessToken()
+            var request = URLRequest(url: vertex.endpoint)
+            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            return request
         }
     }
 
@@ -83,13 +92,23 @@ public enum Provider: String, CaseIterable {
         switch self {
         case .local: LocalWire()
         case .openai, .grok: OpenAIRealtimeWire(provider: self)
-        case .gemini: GeminiLiveWire(model: environment["HERDR_VOICE_GEMINI_MODEL"] ?? GeminiLiveWire.defaultModel)
+        case .gemini: geminiWire(environment: environment)
         }
+    }
+
+    /// Gemini Live over the Gemini API (AI Studio) or, with HERDR_VOICE_GEMINI_AUTH=gcloud, over Vertex AI.
+    private func geminiWire(environment: [String: String]) -> GeminiLiveWire {
+        guard GeminiVertex.isEnabled(environment: environment) else {
+            return GeminiLiveWire(model: environment["HERDR_VOICE_GEMINI_MODEL"] ?? GeminiLiveWire.defaultModel)
+        }
+        let vertex = GeminiVertex(environment: environment)
+        return GeminiLiveWire(model: vertex.model, modelResource: vertex.modelResource)
     }
 
     public enum KeySource: String {
         case keychain = "Keychain"
         case environment = "environment"
+        case gcloud = "gcloud login"
     }
 
     /// The API key: the macOS Keychain first (a generic password whose service is `keyEnv`, e.g. XAI_API_KEY), then
@@ -97,6 +116,8 @@ public enum Provider: String, CaseIterable {
     public func apiKey(environment: [String: String],
                        keychain: (String) -> String? = { Keychain.password(service: $0) }) -> (value: String, source: KeySource)? {
         guard requiresAPIKey else { return nil }
+        // Gemini on Vertex AI signs in with the gcloud login, so no key is needed; an empty key marks that.
+        if self == .gemini, GeminiVertex.isEnabled(environment: environment) { return ("", .gcloud) }
         if let value = keychain(keyEnv), !value.isEmpty { return (value, .keychain) }
         if let value = environment[keyEnv]?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
             return (value, .environment)

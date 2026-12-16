@@ -182,7 +182,9 @@ guard provider == .local || provider.apiKey(environment: env) != nil else {
 }
 let apiKey = provider.apiKey(environment: env)
 let key = apiKey?.value ?? ""
-if let apiKey { log("🔑 \(provider.keyEnv) from the \(apiKey.source.rawValue)") } // where it came from, never the value
+// Where the key came from, never the value. Gemini on Vertex AI has no key, only the gcloud login.
+if let apiKey, apiKey.source == .gcloud { log("🔑 Gemini on Vertex AI: signing in with the gcloud login") }
+else if let apiKey { log("🔑 \(provider.keyEnv) from the \(apiKey.source.rawValue)") }
 if env["HERDR_ENV"] != "1" {
     log("⚠ not inside a Herdr pane; herdr commands will target the focused session and close tools are off")
 }
