@@ -285,7 +285,7 @@ final class Realtime {
             if let limit = self.autoMuteSeconds, !self.muted, quietFor >= limit {
                 self.muted = true
                 self.audio.setMuted(true)
-                self.log("🔇 auto-muted after \(Int(limit)) s of silence")
+                log("🔇 auto-muted after \(Int(limit)) s of silence")
                 if self.status == .live, self.provider != .local {
                     self.goDormant("auto-muted after \(Int(limit)) s of silence")
                 }
